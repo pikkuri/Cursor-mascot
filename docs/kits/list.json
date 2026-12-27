@@ -1,0 +1,62 @@
+[
+ {
+  "key": "sopia",
+  "name": "宙科そぴあ",
+  "cell": {
+   "width": 414,
+   "height": 476
+  },
+  "pivot": {
+   "x": 207,
+   "y": 372
+  }
+ },
+ {
+  "key": "mera",
+  "name": "熱千めら",
+  "cell": {
+   "width": 410,
+   "height": 489
+  },
+  "pivot": {
+   "x": 205,
+   "y": 374
+  }
+ },
+ {
+  "key": "tsuzuri",
+  "name": "鈴鳴つづり",
+  "cell": {
+   "width": 406,
+   "height": 450
+  },
+  "pivot": {
+   "x": 203,
+   "y": 347
+  }
+ },
+ {
+  "key": "kyoko",
+  "name": "百灯キョーコ",
+  "cell": {
+   "width": 488,
+   "height": 589
+  },
+  "pivot": {
+   "x": 244,
+   "y": 448
+  }
+ },
+ {
+  "key": "sensei",
+  "name": "ダンスの先生",
+  "cell": {
+   "width": 402,
+   "height": 441
+  },
+  "pivot": {
+   "x": 201,
+   "y": 352
+  }
+ }
+]

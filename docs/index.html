@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ダンス教室｜カーソルマスコット</title>
+<!-- 外へは何も送れないようにする：読み書きできる相手は、このページと同じ場所だけ -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<style>
+  * { box-sizing: border-box; } [hidden] { display: none !important; } body { margin: 0; font: 15px/1.7 system-ui, "Yu Gothic UI", sans-serif; background: #f4f3f9; color: #26243a; } body.over { outline: 4px solid #6a5bd0; outline-offset: -4px; }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 20px 60px; } h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 0 0 8px; } p { margin: 0 0 10px; } small, .soft { color: #5d5a75; } .lead { margin: 0 0 18px; }
+  section { background: #fff; border: 1px solid #d5d1e6; border-radius: 8px; padding: 22px; margin: 0 0 18px; } #drop { text-align: center; padding: 48px 22px; border: 2px dashed #a79fd4; }
+  button, .file, a.main { font: inherit; display: inline-block; min-height: 40px; padding: 6px 18px; border: 1px solid #a9a3c6; border-radius: 6px; background: #fff; color: inherit; cursor: pointer; text-decoration: none; } button:disabled { opacity: .5; cursor: default; } .main, a.main { background: #54479f; border-color: #54479f; color: #fff; }
+  .file { position: relative; } .file input { position: absolute; opacity: 0; width: 1px; height: 1px; } :focus-visible, .file:focus-within, .who label:focus-within { outline: 2px solid #1f6fd0; outline-offset: 2px; }
+  video { display: block; width: 100%; max-height: 420px; background: #1c1a2a; border-radius: 6px; margin: 0 0 14px; } .form { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: center; margin: 0 0 14px; } input[type=text], input[type=number], select { font: inherit; min-height: 38px; padding: 4px 10px; border: 1px solid #a9a3c6; border-radius: 6px; background: #fff; color: inherit; } input[type=text] { width: 100%; max-width: 360px; } input[type=number] { width: 6.5em; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0 0 14px; } .pair > * { margin: 0; width: 100%; height: 340px; object-fit: contain; border-radius: 6px; } canvas.stage { background: #e9e6f5; image-rendering: pixelated; }
+  .who { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; } .who label { display: block; border: 1px solid #d5d1e6; border-radius: 6px; padding: 8px; text-align: center; cursor: pointer; } .who label:has(:checked) { border-color: #54479f; background: #f1eefb; } .who img { display: block; margin: 0 auto; width: 95px; height: 95px; } progress { width: 100%; height: 14px; } ol, ul { margin: 0; padding-left: 1.4em; }
+  #note { margin: 0 0 14px; padding: 8px 14px; border-radius: 6px; background: #26243a; color: #fff; } #note.bad { background: #9a2525; } @media (max-width: 560px) { .form, .pair { grid-template-columns: 1fr; gap: 6px; } }
+</style></head><body><main>
+<h1>ダンス教室</h1><p class="lead soft">踊っている動画から、カーソルマスコットのダンスを作ります。</p>
+<noscript><p>このページを使うには、JavaScript を有効にしてください。</p></noscript>
+<div id="note" role="status" hidden></div>
+<section id="drop"><h2>踊っている動画をここに落とす</h2><p>動画の動きをまねて、キャラクターが踊れるようになります。</p>
+  <p><label class="file">動画を選ぶ<input type="file" accept="video/*"></label></p>
+  <p><small>mp4・webm・mov が使えます。1 人だけが、頭から足先まで、カメラを動かさずに写っている動画が向いています。</small></p></section>
+<section id="range" hidden><h2>使う所を決める</h2><video id="video" controls playsinline></video>
+  <div class="form"><label for="from">始まり（秒）</label><div><input id="from" type="number" min="0" step="0.1" value="0"> <button id="here">今の場面から始める</button></div><label for="long">長さ（秒）</label><div><input id="long" type="number" min="1" max="30" step="0.5" value="10"> <button id="check">この範囲を再生</button></div></div>
+  <p><button id="learn" class="main">動きを読み取る</button> <button class="back">別の動画にする</button></p><p><small>初めての時は、動きを読み取る部品とキャラクターのデータを、合わせて約 35 MB 読み込みます。</small></p></section>
+<section id="busy" hidden><h2 id="busyT"></h2><progress id="bar" max="1" value="0" aria-label="進み具合"></progress><p id="busyN"></p><canvas id="live" class="stage" height="340" style="width:100%;max-height:340px;object-fit:contain" hidden></canvas><p><button id="stop">やめる</button></p></section>
+<section id="ready" hidden><h2>この動きでいいですか？</h2><div class="pair"><video id="same" muted playsinline></video><canvas id="try" class="stage"></canvas></div><p class="soft">右は、粗い絵の見本です。覚える時は、いつもの細かさで描きます。</p><p id="warn"></p>
+  <div class="form"><label for="swing">足と腰の動き</label><select id="swing"><option value="1">そのまま</option><option value="1.4" selected>少し大きく</option><option value="1.8">大きく</option></select>
+  <label for="look">顔</label><select id="look"><option value="">ふつう</option><option value="happy">笑顔</option><option value="laugh">大笑い</option></select><label for="name">ダンスの名前</label><input id="name" type="text" maxlength="40" autocomplete="off" placeholder="例：ゆらゆらダンス"></div>
+  <p>覚える子</p><div id="who" class="who"></div><p id="cost" class="soft" style="margin-top:12px"></p>
+  <p><button id="save" class="main">覚えさせる</button> <button id="again">見本を作り直す</button> <button class="back">別の動画にする</button></p></section>
+<section id="done" hidden><h2 id="doneT"></h2><p><a id="get" class="main">ダンスパックを保存</a> <button class="back">別のダンスを作る</button></p>
+  <ol><li>「ダンスパックを保存」を押します。</li><li>保存したファイルを、デスクトップのキャラクターの上に落とします。<br><small>落とせない時は、右下のアイコンを右クリックして「ダンスを追加（パックを開く）…」から選びます。</small></li><li>キャラクターを右クリックして「踊る」から選ぶと、踊ります。</li></ol></section>
+<section><h2>はじめての方へ</h2><ul><li>このページで作れるのは、Windows 用のアプリ<a href="https://github.com/pikkuri/Cursor-mascot">「カーソルマスコット」</a>（1.1.0 以降）で使う「ダンスパック」です。先にアプリを入れてください。</li><li>動画がない時は、<a href="https://github.com/pikkuri/Cursor-mascot/releases/latest/download/sensei_step.cmdance">見本のダンス「先生のはじめてステップ」</a>を保存して、キャラクターの上に落とすと、すぐに踊ります。</li><li>パソコンの Edge か Chrome で開いてください。スマートフォンでは使えません。</li></ul></section>
+<section><h2>動画の扱い</h2><ul><li>動画は、あなたのパソコンの中だけで使います。このページから、どこかへ送ることはありません。</li><li>ほかの人が作った動画や振り付けには、作った人の権利があります。どの動画を使うか、できたダンスをどう使うかは、ご自身の責任で決めてください。</li><li>できたダンスパックは、自分で楽しむためのものです。配ったり、売ったりしないでください。</li></ul></section>
+<p><small>動きの読み取りには、Google の <a href="mediapipe/LICENSE.txt">MediaPipe（Apache License 2.0）</a>を使っています。</small></p>
+<p><small>hololive production の二次創作ガイドラインに沿った、無料・非公式のファンメイド作品です。カバー株式会社や所属タレントの方々とは関係ありません。</small></p>
+</main><script type="module" src="main.js"></script></body></html>

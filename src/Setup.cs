@@ -20,7 +20,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("カーソルマスコット ダウンローダー")]
 [assembly: AssemblyProduct("カーソルマスコット")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
 
 public class Item { public string Key, Name, Version, File, Hash; public long Size; public override string ToString() { return Name; } }
 
@@ -98,7 +98,7 @@ public class Fetcher
             if (Directory.Exists(dst)) Directory.Move(dst, old); Directory.Move(fresh, dst); if (Directory.Exists(old)) Directory.Delete(old, true); File.Delete(zip);
         }
         // 出すキャラの一覧。前からある時は、手を付けない
-        var pets = Path.Combine(dir, "pets.txt"); if (!File.Exists(pets)) File.WriteAllText(pets, "# 出すキャラクター。1 行に「キャラ 動きの型 [free]」。最大 5 行\r\n# キャラクターを右クリックしても変えられます（ここも自動で書き換わります）\r\n" + string.Concat(want.Take(5).Select(c => c.Key.PadRight(9) + "stroll\r\n")), new UTF8Encoding(false));
+        var pets = Path.Combine(dir, "pets.txt"); if (!File.Exists(pets)) File.WriteAllText(pets, "# 出すキャラクター。1 行に「キャラ 動きの型 [free]」。何行でもよい\r\n# キャラクターを右クリックしても変えられます（ここも自動で書き換わります）\r\n" + string.Concat(want.Take(5).Select(c => c.Key.PadRight(9) + "stroll\r\n")), new UTF8Encoding(false));
         try { Directory.Delete(tmp, true); } catch { }
     }
 }
@@ -113,7 +113,7 @@ public class SetupForm : Form
         Func<Control, int, int, int, int, Control> put = (c, x, y, w, h) => { c.SetBounds(x, y, w, h); Controls.Add(c); return c; };
         put(new Label { Text = "デスクトップを歩く、小さなキャラクターたちを入れます。" }, 20, 16, 440, 24);
         put(new Label { Text = "入れる場所" }, 20, 50, 200, 22); put(path, 20, 74, 340, 28); path.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CursorMascot"); pick.Text = "選ぶ…"; put(pick, 370, 73, 90, 30);
-        put(new Label { Text = "入れるキャラクター（同時に出せるのは 5 体まで）" }, 20, 116, 440, 22); list.CheckOnClick = true; list.IntegralHeight = false; put(list, 20, 140, 440, 150); put(sum, 20, 294, 440, 22);
+        put(new Label { Text = "入れるキャラクター（同時に何体でも出せます）" }, 20, 116, 440, 22); list.CheckOnClick = true; list.IntegralHeight = false; put(list, 20, 140, 440, 150); put(sum, 20, 294, 440, 22);
         icon.Text = "デスクトップにショートカットを作る"; icon.Checked = true; put(icon, 20, 320, 440, 26); put(bar, 20, 356, 440, 18); put(note, 20, 380, 440, 40); go.Text = "ダウンロードして入れる"; go.Enabled = false; put(go, 240, 424, 220, 34);
         note.Text = "一覧を取りに行っています…";
         pick.Click += (o, e) => { using (var d = new FolderBrowserDialog { Description = "入れる場所を選びます。中に CursorMascot フォルダーを作ります" }) if (d.ShowDialog(this) == DialogResult.OK) path.Text = Path.GetFileName(d.SelectedPath.TrimEnd('\\')) == "CursorMascot" ? d.SelectedPath : Path.Combine(d.SelectedPath, "CursorMascot"); };

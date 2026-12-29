@@ -20,7 +20,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("カーソルマスコット ダウンローダー")]
 [assembly: AssemblyProduct("カーソルマスコット")]
-[assembly: AssemblyVersion("1.1.3.0")]
+[assembly: AssemblyVersion("1.1.4.0")]
 
 public class Item { public string Key, Name, Version, File, Hash; public long Size; public override string ToString() { return Name; } }
 

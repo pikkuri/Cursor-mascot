@@ -20,16 +20,16 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("カーソルマスコット ダウンローダー")]
 [assembly: AssemblyProduct("カーソルマスコット")]
-[assembly: AssemblyVersion("1.1.4.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
-public class Item { public string Key, Name, Version, File, Hash; public long Size; public override string ToString() { return Name; } }
+public class Item { public int Face = -1; public bool First; public string Key, Name, Version, File, Hash; public long Size; public override string ToString() { return Name; } }
 
 // 画面に頼らない部分
 public class Fetcher
 {
     public const string Home = "https://github.com/pikkuri/Cursor-mascot/releases/latest/download/";
     public string Base = Home; public Action<string, long, long> Report = (a, b, c) => { }; public volatile bool Stop;
-    public Item App; public List<Item> Chars = new List<Item>();
+    public Item App, Faces; public Bitmap FaceStrip; public List<Item> Chars = new List<Item>();
 
     HttpWebRequest Ask(string file) { var r = (HttpWebRequest)WebRequest.Create(Base + file); r.UserAgent = "CursorMascotSetup"; r.Timeout = r.ReadWriteTimeout = 30000; r.AllowAutoRedirect = true; return r; }
     static Item Read(Dictionary<string, object> d)
@@ -41,7 +41,19 @@ public class Fetcher
     public void List()
     {
         string s; using (var a = Ask("manifest.json").GetResponse()) using (var r = new StreamReader(a.GetResponseStream(), Encoding.UTF8)) s = r.ReadToEnd();
-        var j = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(s); App = Read((Dictionary<string, object>)j["app"]); Chars = ((System.Collections.IEnumerable)j["characters"]).Cast<Dictionary<string, object>>().Select(Read).ToList(); if (Chars.Any(c => c.Key == "")) throw new Exception("一覧の書き方が正しくありません");
+        var j = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(s); App = Read((Dictionary<string, object>)j["app"]);
+        // more：1.2.0 で増えたキャラ。前のダウンローダーは読まないので、知らずに全部入れてしまうことがない
+        Chars = new[] { "characters", "more" }.Where(j.ContainsKey).SelectMany(n => ((System.Collections.IEnumerable)j[n]).Cast<Dictionary<string, object>>().Select(d => { var c = Read(d); if (d.ContainsKey("face")) c.Face = Convert.ToInt32(d["face"]); c.First = n == "characters"; return c; })).ToList(); if (Chars.Any(c => c.Key == "")) throw new Exception("一覧の書き方が正しくありません");
+        if (j.ContainsKey("faces")) try { Faces = Read((Dictionary<string, object>)j["faces"]); if (Faces.Size < 20000000) FaceStrip = GetFaces(); } catch { }      // 顔の絵は、なくても入れられる
+    }
+    Bitmap GetFaces()
+    {
+        using (var a = Ask(Faces.File).GetResponse()) using (var s = a.GetResponseStream()) using (var m = new MemoryStream())
+        {
+            var b = new byte[1 << 16]; int k; while ((k = s.Read(b, 0, b.Length)) > 0) { m.Write(b, 0, k); if (m.Length > Faces.Size) return null; }
+            using (var sha = SHA256.Create()) if (BitConverter.ToString(sha.ComputeHash(m.ToArray())).Replace("-", "").ToLowerInvariant() != Faces.Hash) return null;
+            m.Position = 0; using (var t = new Bitmap(m)) return new Bitmap(t);
+        }
     }
     // 1 つ取ってくる。途中で切れたら、続きから 4 回まで試す
     void Get(Item i, string to)
@@ -103,35 +115,77 @@ public class Fetcher
     }
 }
 
+// 顔が並ぶ一覧。押すと、選ぶ・外す
+public class FaceGrid : Panel
+{
+    public List<Item> All = new List<Item>(), Seen = new List<Item>(); public readonly HashSet<string> On = new HashSet<string>(); public Func<Item, string> State = i => ""; public Bitmap Strip; public Action Changed = () => { }; public float K = 1; int hot = -1;
+    public FaceGrid() { DoubleBuffered = true; AutoScroll = true; BackColor = Color.White; Cursor = Cursors.Hand; SetStyle(ControlStyles.ResizeRedraw | ControlStyles.Selectable, true); }
+    int S(double v) { return (int)Math.Round(v * K); }
+    int Cols { get { return Math.Max(1, (Width - SystemInformation.VerticalScrollBarWidth) / S(116)); } }
+    Rectangle Tile(int i) { int pad = Math.Max(0, (ClientSize.Width - Cols * S(116)) / 2); return new Rectangle(pad + i % Cols * S(116) + S(3), i / Cols * S(142) + S(3) + AutoScrollPosition.Y, S(110), S(136)); }
+    // ひらがなで打っても、カタカナの名前が見つかるようにする
+    static string Norm(string s) { return new string(s.Normalize(NormalizationForm.FormKC).ToLowerInvariant().Where(c => !char.IsWhiteSpace(c) && c != '・' && c != '=').Select(c => c >= 'ぁ' && c <= 'ゖ' ? (char)(c + 0x60) : c).Select(c => c == 'ヱ' || c == 'ゑ' ? 'エ' : c == 'ヰ' || c == 'ゐ' ? 'イ' : c).ToArray()); }
+    public void Find(string q) { q = Norm(q); Seen = All.Where(i => q == "" || Norm(i.Name).Contains(q) || i.Key.Contains(q)).ToList(); AutoScrollPosition = Point.Empty; AutoScrollMinSize = new Size(0, (Seen.Count + Cols - 1) / Cols * S(142) + S(6)); hot = -1; Invalidate(); }
+    int Hit(Point p) { for (int i = 0; i < Seen.Count; i++) if (Tile(i).Contains(p)) return i; return -1; }
+    protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); int h = Hit(e.Location); if (h != hot) { hot = h; Invalidate(); } }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hot = -1; Invalidate(); }
+    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); Focus(); int i = Hit(e.Location); if (i < 0 || e.Button != MouseButtons.Left) return; if (!On.Remove(Seen[i].Key)) On.Add(Seen[i].Key); Invalidate(); Changed(); }
+    protected override void OnScroll(ScrollEventArgs e) { base.OnScroll(e); Invalidate(); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+        using (var f = new Font(Font.FontFamily, 8.5f)) using (var small = new Font(Font.FontFamily, 7.5f)) using (var mid = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter })
+            for (int i = 0; i < Seen.Count; i++)
+            {
+                var t = Tile(i); if (t.Bottom < 0 || t.Top > ClientSize.Height) continue; var c = Seen[i]; bool on = On.Contains(c.Key);
+                using (var b = new SolidBrush(on ? Color.FromArgb(226, 239, 255) : i == hot ? Color.FromArgb(240, 240, 244) : Color.FromArgb(249, 249, 251))) g.FillRectangle(b, t);
+                using (var p = new Pen(on ? Color.FromArgb(60, 125, 220) : Color.FromArgb(226, 226, 232), on ? S(2) : 1)) g.DrawRectangle(p, t.X, t.Y, t.Width - 1, t.Height - 1);
+                if (Strip != null && c.Face >= 0 && (c.Face + 1) * Strip.Height <= Strip.Width) g.DrawImage(Strip, new Rectangle(t.X + (t.Width - S(82)) / 2, t.Y + S(3), S(82), S(82)), new Rectangle(c.Face * Strip.Height, 0, Strip.Height, Strip.Height), GraphicsUnit.Pixel);
+                var box = new Rectangle(t.X + S(5), t.Y + S(5), S(18), S(18)); using (var b = new SolidBrush(on ? Color.FromArgb(60, 125, 220) : Color.White)) g.FillRectangle(b, box); using (var p = new Pen(on ? Color.FromArgb(60, 125, 220) : Color.FromArgb(170, 170, 180))) g.DrawRectangle(p, box);
+                if (on) using (var p = new Pen(Color.White, S(2))) g.DrawLines(p, new[] { new Point(box.X + S(4), box.Y + S(9)), new Point(box.X + S(8), box.Y + S(13)), new Point(box.X + S(14), box.Y + S(5)) });
+                g.DrawString(c.Name, f, Brushes.Black, new RectangleF(t.X + 1, t.Y + S(85), t.Width - 2, S(33)), mid); var st = State(c); g.DrawString(st == "" ? c.Size / 1000000 + " MB" : st, small, st == "" ? Brushes.Gray : Brushes.SeaGreen, new RectangleF(t.X, t.Y + S(118), t.Width, S(16)), mid);
+            }
+        if (Seen.Count == 0 && All.Count > 0) g.DrawString("見つかりません", Font, Brushes.Gray, S(16), S(16));
+    }
+}
+
 public class SetupForm : Form
 {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-    readonly Fetcher net; readonly TextBox path = new TextBox(); readonly CheckedListBox list = new CheckedListBox(); readonly CheckBox icon = new CheckBox(); readonly ProgressBar bar = new ProgressBar(); readonly Label note = new Label(), sum = new Label(); readonly Button go = new Button(), pick = new Button(); bool busy, done;
+    readonly Fetcher net; readonly TextBox path = new TextBox(); readonly FaceGrid list = new FaceGrid(); readonly TextBox find = new TextBox(); readonly Button all = new Button(), none = new Button(); readonly CheckBox icon = new CheckBox(); readonly ProgressBar bar = new ProgressBar(); readonly Label note = new Label(), sum = new Label(); readonly Button go = new Button(), pick = new Button(); bool busy, done;
     public SetupForm(Fetcher f)
     {
-        net = f; Text = "カーソルマスコット ダウンローダー"; Font = new Font("Yu Gothic UI", 10); AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96, 96); ClientSize = new Size(480, 470); FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; BackColor = Color.White;
+        net = f; Text = "カーソルマスコット ダウンローダー"; Font = new Font("Yu Gothic UI", 10); AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96, 96); ClientSize = new Size(760, 650); FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; BackColor = Color.White;
         Func<Control, int, int, int, int, Control> put = (c, x, y, w, h) => { c.SetBounds(x, y, w, h); Controls.Add(c); return c; };
         put(new Label { Text = "デスクトップを歩く、小さなキャラクターたちを入れます。" }, 20, 16, 440, 24);
-        put(new Label { Text = "入れる場所" }, 20, 50, 200, 22); put(path, 20, 74, 340, 28); path.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CursorMascot"); pick.Text = "選ぶ…"; put(pick, 370, 73, 90, 30);
-        put(new Label { Text = "入れるキャラクター（同時に何体でも出せます）" }, 20, 116, 440, 22); list.CheckOnClick = true; list.IntegralHeight = false; put(list, 20, 140, 440, 150); put(sum, 20, 294, 440, 22);
-        icon.Text = "デスクトップにショートカットを作る"; icon.Checked = true; put(icon, 20, 320, 440, 26); put(bar, 20, 356, 440, 18); put(note, 20, 380, 440, 40); go.Text = "ダウンロードして入れる"; go.Enabled = false; put(go, 240, 424, 220, 34);
+        put(new Label { Text = "入れる場所" }, 20, 50, 200, 22); put(path, 20, 74, 620, 28); path.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CursorMascot"); pick.Text = "選ぶ…"; put(pick, 650, 73, 90, 30);
+        put(new Label { Text = "入れるキャラクターを選びます（顔を押すと、選ぶ・外す）" }, 20, 112, 420, 22); put(new Label { Text = "さがす" }, 446, 112, 50, 22); put(find, 498, 108, 242, 28);
+        list.BorderStyle = BorderStyle.FixedSingle; put(list, 20, 142, 720, 330); put(sum, 20, 482, 500, 22); all.Text = "全部選ぶ"; put(all, 540, 478, 95, 30); none.Text = "全部外す"; put(none, 645, 478, 95, 30);
+        icon.Text = "デスクトップにショートカットを作る"; icon.Checked = true; put(icon, 20, 508, 440, 26); put(bar, 20, 542, 720, 18); put(note, 20, 566, 720, 40); go.Text = "ダウンロードして入れる"; go.Enabled = false; put(go, 520, 606, 220, 34);
         note.Text = "一覧を取りに行っています…";
         pick.Click += (o, e) => { using (var d = new FolderBrowserDialog { Description = "入れる場所を選びます。中に CursorMascot フォルダーを作ります" }) if (d.ShowDialog(this) == DialogResult.OK) path.Text = Path.GetFileName(d.SelectedPath.TrimEnd('\\')) == "CursorMascot" ? d.SelectedPath : Path.Combine(d.SelectedPath, "CursorMascot"); };
-        path.TextChanged += (o, e) => Fill(); list.ItemCheck += (o, e) => BeginInvoke((Action)Total); go.Click += (o, e) => Start();
+        path.TextChanged += (o, e) => Fill(); list.Changed = Total; find.TextChanged += (o, e) => list.Find(find.Text);
+        all.Click += (o, e) => { foreach (var c in list.Seen) list.On.Add(c.Key); list.Invalidate(); Total(); }; none.Click += (o, e) => { foreach (var c in list.Seen) list.On.Remove(c.Key); list.Invalidate(); Total(); }; go.Click += (o, e) => Start();
         FormClosing += (o, e) => { if (!busy) return; if (MessageBox.Show(this, "途中でやめますか？", Text, MessageBoxButtons.YesNo) == DialogResult.Yes) net.Stop = true; e.Cancel = true; };
         net.Report = (n, a, b) => Say(n + "　" + a / 1000000 + " / " + Math.Max(1, b / 1000000) + " MB", (int)(a * 1000 / b));
         Shown += (o, e) => Run(net.List, () => { Fill(); note.Text = ""; go.Enabled = true; }, "一覧を取ってこられませんでした。インターネットにつながっているか確かめて、開き直してください。");
     }
     int tick; void Say(string t, int v) { int now = Environment.TickCount; if (v < 1000 && now - tick < 80 && now >= tick) return; tick = now; try { BeginInvoke((Action)(() => { note.Text = t; bar.Maximum = 1000; bar.Value = Math.Max(0, Math.Min(1000, v)); })); } catch (InvalidOperationException) { } }
-    void Fill() { if (net.App == null) return; list.Items.Clear(); foreach (var c in net.Chars) { var v = Fetcher.CharVersion(path.Text, c.Key); list.Items.Add(new Row { I = c, T = c.Name + "（" + c.Size / 1000000 + " MB）" + (v == null ? "" : v == c.Version ? "　入っています" : "　新しい版があります") }, v == null ? !File.Exists(Path.Combine(path.Text, "CursorMascot.exe")) : v != c.Version); } Total(); }
-    class Row { public Item I; public string T; public override string ToString() { return T; } }
-    List<Item> Want() { return list.CheckedItems.Cast<Row>().Select(r => r.I).ToList(); }
-    void Total() { sum.Text = "ダウンロードの大きさ：" + (net.App.Size + Want().Sum(c => c.Size)) / 1000000 + " MB"; }
+    // 初めて入れる時は、作者のモデルの子（一覧の先頭の組）に印を付けておく。2 回目からは、新しい版がある子だけ
+    void Fill()
+    {
+        if (net.App == null) return; list.K = CurrentAutoScaleDimensions.Width / 96f; list.Strip = net.FaceStrip; list.All = net.Chars; list.On.Clear(); bool first = !File.Exists(SafeExe(path.Text)); var have = net.Chars.ToDictionary(c => c.Key, c => Fetcher.CharVersion(path.Text, c.Key));
+        foreach (var c in net.Chars) if (have[c.Key] == null ? first && c.First : have[c.Key] != c.Version) list.On.Add(c.Key);
+        list.State = c => have[c.Key] == null ? "" : have[c.Key] == c.Version ? "入っています" : "新しい版があります"; list.Find(find.Text); Total();
+    }
+    static string SafeExe(string dir) { try { return Path.Combine(dir, "CursorMascot.exe"); } catch { return "?"; } }
+    List<Item> Want() { return net.Chars.Where(c => list.On.Contains(c.Key)).ToList(); }
+    void Total() { var w = Want(); long n = net.App.Size + w.Sum(c => c.Size); sum.Text = w.Count + " 人　ダウンロードの大きさ：" + (n >= 1000000000 ? (n / 1e9).ToString("0.0") + " GB" : n / 1000000 + " MB"); }
     void Run(Action work, Action ok, string bad)
     {
         busy = true; new Thread(() => { Exception x = null; try { work(); } catch (Exception e) { x = e; } BeginInvoke((Action)(() => { busy = false; if (x == null) ok(); else { note.Text = x is OperationCanceledException ? "やめました。" : bad ?? "うまくいきませんでした。"; if (!(x is OperationCanceledException)) MessageBox.Show(this, (bad ?? "うまくいきませんでした。") + "\r\n\r\n" + x.Message, Text); Lock(false); } })); }) { IsBackground = true }.Start();
     }
-    void Lock(bool on) { foreach (Control c in new Control[] { path, pick, list, icon, go }) c.Enabled = !on; if (net.App == null) go.Enabled = false; }
+    void Lock(bool on) { foreach (Control c in new Control[] { path, pick, find, list, all, none, icon, go }) c.Enabled = !on; if (net.App == null) go.Enabled = false; }
     void Start()
     {
         string dir = path.Text.Trim(), exe; if (done) { try { Process.Start(new ProcessStartInfo(Path.Combine(dir, "CursorMascot.exe")) { WorkingDirectory = dir }); } catch (Exception e) { MessageBox.Show(this, e.Message, Text); } Close(); return; }
@@ -149,9 +203,9 @@ public class SetupForm : Form
     static int Main(string[] a)
     {
         ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; var f = new Fetcher();      // 3072 = TLS 1.2
-        // 試し用：--base http://127.0.0.1:番号/ で、手元の置き場から取る。--auto <フォルダー> で、画面を出さずに全部入れる
+        // 試し用：--base http://127.0.0.1:番号/ で、手元の置き場から取る。--auto <フォルダー> [key,key] で、画面を出さずに入れる（書かなければ全部）
         int b = Array.IndexOf(a, "--base"); if (b >= 0 && b + 1 < a.Length) { var u = new Uri(a[b + 1]); if (!u.IsLoopback) return 2; f.Base = a[b + 1]; }
-        int k = Array.IndexOf(a, "--auto"); if (k >= 0 && k + 1 < a.Length) try { f.List(); f.Install(a[k + 1], f.Chars); return 0; } catch (Exception e) { File.WriteAllText(a[k + 1].TrimEnd('\\') + ".error.txt", e.ToString()); return 1; }
+        int k = Array.IndexOf(a, "--auto"); if (k >= 0 && k + 1 < a.Length) try { f.List(); f.Install(a[k + 1], k + 2 < a.Length ? f.Chars.Where(c => a[k + 2].Split(',').Contains(c.Key)).ToList() : f.Chars); return 0; } catch (Exception e) { File.WriteAllText(a[k + 1].TrimEnd('\\') + ".error.txt", e.ToString()); return 1; }
         SetProcessDPIAware(); Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Application.Run(new SetupForm(f)); return 0;
     }
 }

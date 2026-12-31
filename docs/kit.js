@@ -1,4 +1,3 @@
-// ダンス専用データだけで、キャラを踊らせて描く（ページに載せる部品）。VRM は読まない
 import { bones, MOTIONS } from "./lib/pose.js";
 import { sway, rigid } from "./lib/sway.js";
 import { KEYS } from "./lib/keys.js";

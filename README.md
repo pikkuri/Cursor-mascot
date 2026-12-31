@@ -262,4 +262,4 @@ Windows の「設定 → アプリ」の一覧には出ません。次の手順�
 ---
 
 このリポジトリにあるのは、ダウンローダーのソース（`src/Setup.cs`、作る時は `build.ps1`）と、ダンス教室のページ（`docs/`）です。
-ダンス教室の動きの読み取りには、Google の [MediaPipe](https://github.com/google-ai-edge/mediapipe)（Apache License 2.0）を使っています。`docs/kits/` のキャラクターのデータは、ダンス教室で使うためのものです。取り出しての利用や再配布はしないでください。
+ダンス教室の動きの読み取りには、Google の [MediaPipe](https://github.com/google-ai-edge/mediapipe)（Apache License 2.0）を使っています。

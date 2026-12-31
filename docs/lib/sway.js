@@ -1,5 +1,5 @@
 // 自動で作った物（dance/kit/make_lib.py）。直接は直さない
-// 髪・しっぽ・リボンの揺れ。VRM に登録された「揺れる骨」を、ばねでつないだ棒として動かし、コマごとの行列にする。
+// 髪・しっぽ・リボンの揺れ。
 // くり返す動きは、何周か回して落ち着いた所を取り出すので、最後のコマと最初のコマがつながる。
 import { I4, mul, apply, about } from "./mat.js";
 import { bones, MOTIONS } from "./pose.js";

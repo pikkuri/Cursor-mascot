@@ -21,7 +21,7 @@
   <p><small>mp4・webm・mov が使えます。1 人だけが、頭から足先まで、カメラを動かさずに写っている動画が向いています。</small></p></section>
 <section id="range" hidden><h2>使う所を決める</h2><video id="video" controls playsinline></video>
   <div class="form"><label for="from">始まり（秒）</label><div><input id="from" type="number" min="0" step="0.1" value="0"> <button id="here">今の場面から始める</button></div><label for="long">長さ（秒）</label><div><input id="long" type="number" min="1" max="30" step="0.5" value="10"> <button id="check">この範囲を再生</button></div></div>
-  <p><button id="learn" class="main">動きを読み取る</button> <button class="back">別の動画にする</button></p><p><small>初めての時は、動きを読み取る部品とキャラクターのデータを、合わせて約 35 MB 読み込みます。</small></p></section>
+  <p><button id="learn" class="main">動きを読み取る</button> <button class="back">別の動画にする</button></p><p><small>初めての時は、約 35 MB 読み込みます。</small></p></section>
 <section id="busy" hidden><h2 id="busyT"></h2><progress id="bar" max="1" value="0" aria-label="進み具合"></progress><p id="busyN"></p><canvas id="live" class="stage" height="340" style="width:100%;max-height:340px;object-fit:contain" hidden></canvas><p><button id="stop">やめる</button></p></section>
 <section id="ready" hidden><h2>この動きでいいですか？</h2><div class="pair"><video id="same" muted playsinline></video><canvas id="try" class="stage"></canvas></div><p class="soft">右は、粗い絵の見本です。覚える時は、いつもの細かさで描きます。</p><p id="warn"></p>
   <div class="form"><label for="swing">足と腰の動き</label><select id="swing"><option value="1">そのまま</option><option value="1.4" selected>少し大きく</option><option value="1.8">大きく</option></select>

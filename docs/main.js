@@ -7,7 +7,7 @@ const show = k => { for (const id of SCREENS) $(id).hidden = id !== k; for (cons
 const mins = s => s < 90 ? `約 ${Math.max(1, Math.round(s / 10)) * 10} 秒` : `約 ${Math.round(s / 60)} 分`, halt = () => { if (st.stop) throw new Error("やめました"); };
 const cores = navigator.hardwareConcurrency || 4, CREW = cores >= 8 && (navigator.deviceMemory || 8) >= 8 ? 4 : 2;      // 描く係は、1 つで約 300 MB 使う
 
-const kits = new Map(), kit = async key => { if (!kits.has(key)) { const r = await fetch(`kits/${key}.kit`); if (!r.ok) throw new Error("キャラクターのデータを読み込めませんでした。インターネットの接続を確かめて、もう一度試してください。"); kits.set(key, await r.blob()); } return kits.get(key); };
+const kits = new Map(), kit = async key => { if (!kits.has(key)) { const r = await fetch(`kits/${key}.kit`); if (!r.ok) throw new Error("読み込めませんでした。インターネットの接続を確かめて、もう一度試してください。"); kits.set(key, await r.blob()); } return kits.get(key); };
 function hire() {
   const w = new Worker(new URL("worker.js", import.meta.url), { type: "module" }); let job = null; const fail = t => { const j = job; job = null; j?.[1](new Error(t)); };
   w.onmessage = ({ data }) => { const j = job; job = null; data.ok ? j?.[0](data) : j?.[1](new Error(data.text)); }; w.onerror = e => { e.preventDefault?.(); fail("描く係が止まりました。メモリが足りない時に起きます。ほかのタブやアプリを閉じて、もう一度試してください。"); };
